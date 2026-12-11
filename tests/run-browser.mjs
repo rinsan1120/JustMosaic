@@ -30,6 +30,8 @@ try {
     if (JSON.stringify(ui) !== JSON.stringify(registry)) throw new Error('UI must contain only drawing tools with editing adapters');
     if (!await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled() || (await page.locator('#outputSize').textContent()) !== '')
       throw new Error('Output size controls must be disabled and empty before an image is loaded');
+    if (await page.locator('#outputScaleCustom').isVisible() || await page.locator('.output-scale-unit').isVisible())
+      throw new Error('Custom output size input must be hidden before an image is loaded');
     const image = await page.evaluate(() => {
       const c = document.createElement('canvas'); c.width = 200; c.height = 100;
       const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 100, 100);
@@ -268,14 +270,23 @@ try {
       }
       if (await page.locator('#outputScale').inputValue() !== '1' || await sizeText() !== '200 × 100 px') throw new Error('Output size must default to 100%');
       if (await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Custom output size must be enabled only for custom');
+      const customShown = async () => {
+        const [input, unit] = await Promise.all([page.locator('#outputScaleCustom').isVisible(), page.locator('.output-scale-unit').isVisible()]);
+        if (input !== unit) throw new Error('Custom output size input and unit must be shown/hidden together');
+        return input;
+      };
+      if (await customShown()) throw new Error('Custom output size input must be hidden at 100%');
       const original = await save();
       if (pngSize(original) !== '200 × 100 px') throw new Error('100% export must keep original size');
       await page.locator('#outputScale').selectOption('0.5');
+      if (await customShown()) throw new Error('Custom output size input must be hidden at 50%');
       if (await sizeText() !== '100 × 50 px') throw new Error(`50% output size label failed (${await sizeText()})`);
       const half = await save();
       if (pngSize(half) !== '100 × 50 px') throw new Error(`50% export size failed (${pngSize(half)})`);
       await page.locator('#outputScale').selectOption('custom');
-      if (await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Custom output size input must be enabled');
+      if (!await customShown()) throw new Error('Custom output size input must be shown for custom');
+      if (await page.locator('#outputScaleCustom').isDisabled() || !await page.locator('#outputScaleCustom').isEditable()) throw new Error('Custom output size input must be enabled');
+      if (!await page.locator('#outputScaleCustom').evaluate(el => document.activeElement === el)) throw new Error('Selecting custom must focus the custom output size input');
       await page.locator('#outputScaleCustom').fill('30');
       await page.locator('#outputScaleCustom').press('Tab');
       if (await sizeText() !== '60 × 30 px' || pngSize(await save()) !== '60 × 30 px') throw new Error('Custom output size failed');
@@ -283,6 +294,7 @@ try {
       await page.locator('#outputScaleCustom').press('Tab');
       if (await page.locator('#outputScaleCustom').inputValue() !== '10' || await sizeText() !== '20 × 10 px') throw new Error('Custom output size must clamp to 10%');
       await page.locator('#outputScale').selectOption('0.5');
+      if (await customShown()) throw new Error('Custom output size input must be hidden again after leaving custom');
       await page.locator('#startCrop').click();
       if (!await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Output size must be disabled in crop mode');
       const canvas = page.locator('#editorCanvas');
@@ -300,7 +312,7 @@ try {
       if (await sizeText() !== '100 × 50 px') throw new Error('Output size must follow crop Undo');
       await page.locator('#outputScale').selectOption('1');
       if (!original.equals(await save())) throw new Error('Returning to 100% must export the original bytes');
-      console.log(`PASS: output scale/${mobile ? 'native touch' : 'native mouse'}: トリミング左の配置・既定100%・50%/カスタム寸法・保存寸法・トリミング連動・無効化同期`);
+      console.log(`PASS: output scale/${mobile ? 'native touch' : 'native mouse'}: トリミング左の配置・既定100%・カスタム時のみ入力表示・50%/カスタム寸法・保存寸法・トリミング連動・無効化同期`);
     }
     if (process.env.EDITOR_SCREENSHOTS) {
       await page.locator('#editorCanvas').scrollIntoViewIfNeeded();

@@ -4,7 +4,7 @@ import { exportImage, scaledDimensions } from "./export.js?v=10";
 import { outputDimensions } from "./scene.js?v=10";
 
 const elements = Object.fromEntries([
-  "outputScale", "outputScaleCustom", "outputSize", "startCrop", "confirmCrop", "cancelCrop", "cropSettings", "cropSize", "textBackgroundSetting", "textBorderSetting",
+  "outputScale", "outputScaleCustom", "outputScaleCustomGroup", "outputSize", "startCrop", "confirmCrop", "cancelCrop", "cropSettings", "cropSize", "textBackgroundSetting", "textBorderSetting",
   "textSettings", "shapeSettings", "textStatus", "fontMode", "fontSize", "textBold", "textColor", "textAlign", "textVerticalAlign", "textBackground", "textBorder", "textOpacity", "editText", "deleteText",
   "stage", "dropZone", "editorView", "editorCanvas", "openInitial", "openAnother", "fileInput",
   "loading", "message", "mosaicSize", "mosaicValue", "brushSize", "brushValue", "brushSizeRow",
@@ -71,6 +71,8 @@ function updateOutputScale(state) {
   const disabled = !state.sourceImage || editor.cropMode;
   elements.outputScale.disabled = disabled;
   elements.outputScaleCustom.disabled = disabled || elements.outputScale.value !== "custom";
+  // The custom percentage input and its unit are only shown while "custom" is selected.
+  elements.outputScaleCustomGroup.hidden = elements.outputScale.value !== "custom";
   if (!state.sourceImage) {
     elements.outputSize.value = "";
     elements.outputSize.textContent = "";
@@ -233,7 +235,10 @@ for (const [id, key, value] of [
   ['textAlign', 'align', el => el.value], ['textVerticalAlign', 'verticalAlign', el => el.value], ['textBackground', 'background', el => el.value],
   ['textBorder', 'borderColor', el => el.value], ['textOpacity', 'opacity', el => Number(el.value) / 100],
 ]) elements[id].addEventListener('change', () => { editor.setTextStyle({ [key]: value(elements[id]) }); updateInterface(editor.state); });
-elements.outputScale.addEventListener('change', () => updateInterface(editor.state));
+elements.outputScale.addEventListener('change', () => {
+  updateInterface(editor.state);
+  if (elements.outputScale.value === "custom" && !elements.outputScaleCustom.disabled) elements.outputScaleCustom.focus();
+});
 elements.outputScaleCustom.addEventListener('input', () => updateInterface(editor.state));
 elements.outputScaleCustom.addEventListener('change', () => {
   elements.outputScaleCustom.value = String(Math.round(currentOutputScale() * 100));
