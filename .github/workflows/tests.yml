@@ -1,4 +1,4 @@
-﻿name: Editor regression tests
+name: Editor regression tests
 on: [push, pull_request]
 jobs:
   browser:
