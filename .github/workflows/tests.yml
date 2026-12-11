@@ -1,8 +1,8 @@
-name: Editor regression tests
+﻿name: Editor regression tests
 on: [push, pull_request]
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
