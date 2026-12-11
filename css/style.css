@@ -153,6 +153,12 @@ input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer
 button:disabled { cursor: not-allowed; opacity: .38; }
 
 .file-actions { display: flex; gap: 9px; }
+.output-scale { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: .85rem; }
+.output-scale label { font-weight: 650; white-space: nowrap; }
+.output-scale select, .output-scale input { min-height: 38px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; }
+.output-scale input { width: 4.5em; padding: 0 6px; }
+.output-scale select:disabled, .output-scale input:disabled { cursor: not-allowed; opacity: .45; }
+.output-scale output { min-width: 9em; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .action-row { display: flex; align-items: center; justify-content: flex-end; gap: 18px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .button { min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-weight: 700; white-space: nowrap; }
 .button-primary { color: #fff; background: var(--primary); box-shadow: 0 5px 14px rgba(54,95,217,.22); }
@@ -194,6 +200,8 @@ button:disabled { cursor: not-allowed; opacity: .38; }
   .icon-button { min-width: 60px; min-height: 38px; background: rgba(255,255,255,.94); }
   .action-row { flex-direction: column; align-items: stretch; gap: 12px; }
   .file-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .output-scale { flex-wrap: wrap; margin-right: 0; }
+  .output-scale output { min-width: 0; }
   .button { padding: 0 10px; }
   .file-actions .button { min-width: 0; padding: 0 8px; font-size: .875rem; }
   .canvas-hint { display: block; bottom: 54px; width: calc(100% - 24px); white-space: normal; font-size: .68rem; }

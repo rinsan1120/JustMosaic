@@ -1,7 +1,7 @@
-import { imageBounds, createImageCanvas, cropCanvas } from './scene.js?v=9';
-import { isTextObject, TEXT_DEFAULTS, layoutText, textFont, fitTextObject } from './text.js?v=9';
-import { bounds, handles, contains, editObject } from "./objects.js?v=9";
-import { renderOperations, resolveOperations } from "./mosaic.js?v=9";
+import { imageBounds, createImageCanvas, cropCanvas } from './scene.js?v=10';
+import { isTextObject, TEXT_DEFAULTS, layoutText, textFont, fitTextObject } from './text.js?v=10';
+import { bounds, handles, contains, editObject } from "./objects.js?v=10";
+import { renderOperations, resolveOperations } from "./mosaic.js?v=10";
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 8;

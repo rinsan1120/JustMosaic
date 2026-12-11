@@ -2,7 +2,7 @@ import { imageBounds } from '../js/scene.js';
 import { layoutText, TEXT_DEFAULTS } from '../js/text.js';
 import { DRAWING_TOOLS, bounds, handles, contains } from "../js/objects.js";
 import { renderOperations, resolveOperations } from "../js/mosaic.js";
-import { buildOutputName, exportImage } from "../js/export.js";
+import { buildOutputName, exportImage, scaledDimensions } from "../js/export.js";
 import { MosaicEditor } from "../js/editor.js";
 
 const result = document.getElementById("result");
@@ -600,6 +600,43 @@ try {
   const outputPixels = expectedContext.getImageData(0, 0, source.width, source.height).data;
   assert(expectedPixels.every((value, index) => value === outputPixels[index]), "保存PNGはモザイク描画のみと全画素が一致し選択枠を含まない");
   outputImage.close();
+
+  // Output scale: shrink only at export time, 100% stays byte-identical to the legacy path.
+  const exportBlob = async (...scaleArg) => {
+    let blob;
+    const createURL = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+    try {
+      URL.createObjectURL = value => { blob = value; return createURL.call(URL, value); };
+      HTMLAnchorElement.prototype.click = () => {};
+      await exportImage(editor.state, "scale.png", "image/png", ...scaleArg);
+    } finally { URL.createObjectURL = createURL; HTMLAnchorElement.prototype.click = click; }
+    return blob;
+  };
+  const blobSize = async blob => { const b = await createImageBitmap(blob); const size = { width: b.width, height: b.height }; b.close(); return size; };
+  const sameBytes = async (a, b) => { const x = new Uint8Array(await a.arrayBuffer()), y = new Uint8Array(await b.arrayBuffer()); return x.length === y.length && x.every((v, i) => v === y[i]); };
+  for (const crop of [null, { from: { x: 30.8, y: 10.9 }, to: { x: 150.2, y: 80.1 } }]) {
+    editor.setImage(source);
+    editor.commit({ ...fixtures.rectangle });
+    if (crop) { editor.startCrop(); drag(crop.from, crop.to); editor.confirmCrop(); }
+    const label = crop ? 'トリミング後' : '全体';
+    const legacy = await exportBlob();
+    const full = await exportBlob(1);
+    assert(await sameBytes(legacy, full), `出力サイズ${label}: 100%は従来の書き出しと同一バイト`);
+    const fullSize = await blobSize(full);
+    const viewSize = imageBounds(editor.state);
+    assert(fullSize.width === viewSize.width && fullSize.height === viewSize.height, `出力サイズ${label}: 100%は${viewSize.width}×${viewSize.height}`);
+    const halfSize = await blobSize(await exportBlob(0.5));
+    assert(halfSize.width === Math.round(fullSize.width * 0.5) && halfSize.height === Math.round(fullSize.height * 0.5),
+      `出力サイズ${label}: 50%は100%の丸め後の半分 (${halfSize.width}×${halfSize.height})`);
+    const quarter = await blobSize(await exportBlob(0.25));
+    assert(quarter.width === Math.round(fullSize.width * 0.25) && quarter.height === Math.round(fullSize.height * 0.25), `出力サイズ${label}: 25%`);
+    const custom = await blobSize(await exportBlob(0.33));
+    assert(custom.width === Math.round(fullSize.width * 0.33) && custom.height === Math.round(fullSize.height * 0.33), `出力サイズ${label}: カスタム33%`);
+    assert(equivalent(scaledDimensions(fullSize.width, fullSize.height, 0.5), halfSize), `出力サイズ${label}: 表示用寸法計算が書き出しと一致`);
+    assert(editor.state.imageWidth === source.width && editor.state.imageHeight === source.height, `出力サイズ${label}: 編集解像度は変更しない`);
+  }
+  assert(equivalent(scaledDimensions(3, 2, 0.01), { width: 1, height: 1 }), '出力サイズ: 縮小後も最小1px');
+  assert(equivalent(scaledDimensions(119, 69, 0.5), { width: 60, height: 35 }), '出力サイズ: Math.roundで丸める');
   const previewHeading = document.createElement("h2");
   previewHeading.textContent = "Brush cursor preview";
   editorHost.before(previewHeading);

@@ -1,9 +1,10 @@
-import { isTextObject, layoutText } from './text.js?v=9';
-import { MosaicEditor } from "./editor.js?v=9";
-import { exportImage } from "./export.js?v=9";
+import { isTextObject, layoutText } from './text.js?v=10';
+import { MosaicEditor } from "./editor.js?v=10";
+import { exportImage, scaledDimensions } from "./export.js?v=10";
+import { outputDimensions } from "./scene.js?v=10";
 
 const elements = Object.fromEntries([
-  "startCrop", "confirmCrop", "cancelCrop", "cropSettings", "cropSize", "textBackgroundSetting", "textBorderSetting",
+  "outputScale", "outputScaleCustom", "outputSize", "startCrop", "confirmCrop", "cancelCrop", "cropSettings", "cropSize", "textBackgroundSetting", "textBorderSetting",
   "textSettings", "shapeSettings", "textStatus", "fontMode", "fontSize", "textBold", "textColor", "textAlign", "textVerticalAlign", "textBackground", "textBorder", "textOpacity", "editText", "deleteText",
   "stage", "dropZone", "editorView", "editorCanvas", "openInitial", "openAnother", "fileInput",
   "loading", "message", "mosaicSize", "mosaicValue", "brushSize", "brushValue", "brushSizeRow",
@@ -22,6 +23,7 @@ function updateInterface(state) {
   elements.undo.disabled = editor.cropMode || state.operations.length === 0;
   elements.redo.disabled = editor.cropMode || state.redoStack.length === 0;
   elements.saveImage.disabled = !state.sourceImage || editor.cropMode;
+  updateOutputScale(state);
   elements.zoomValue.value = `${Math.round(state.zoom * 100)}%`;
   elements.zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
   const selected = editor.selectedText();
@@ -56,6 +58,28 @@ function updateInterface(state) {
     }
   }
 
+}
+
+function currentOutputScale() {
+  if (elements.outputScale.value !== "custom") return Number(elements.outputScale.value) || 1;
+  const percent = Math.round(Number(elements.outputScaleCustom.value));
+  return Number.isFinite(percent) && percent > 0 ? Math.max(10, Math.min(100, percent)) / 100 : 0.5;
+}
+
+// Output-size controls share saveImage's disabled condition.
+function updateOutputScale(state) {
+  const disabled = !state.sourceImage || editor.cropMode;
+  elements.outputScale.disabled = disabled;
+  elements.outputScaleCustom.disabled = disabled || elements.outputScale.value !== "custom";
+  if (!state.sourceImage) {
+    elements.outputSize.value = "";
+    elements.outputSize.textContent = "";
+    return;
+  }
+  const full = outputDimensions(state);
+  const { width, height } = scaledDimensions(full.width, full.height, currentOutputScale());
+  elements.outputSize.value = `${width} × ${height} px`;
+  elements.outputSize.textContent = `${width} × ${height} px`;
 }
 
 function showMessage(text, success = false) {
@@ -209,6 +233,12 @@ for (const [id, key, value] of [
   ['textAlign', 'align', el => el.value], ['textVerticalAlign', 'verticalAlign', el => el.value], ['textBackground', 'background', el => el.value],
   ['textBorder', 'borderColor', el => el.value], ['textOpacity', 'opacity', el => Number(el.value) / 100],
 ]) elements[id].addEventListener('change', () => { editor.setTextStyle({ [key]: value(elements[id]) }); updateInterface(editor.state); });
+elements.outputScale.addEventListener('change', () => updateInterface(editor.state));
+elements.outputScaleCustom.addEventListener('input', () => updateInterface(editor.state));
+elements.outputScaleCustom.addEventListener('change', () => {
+  elements.outputScaleCustom.value = String(Math.round(currentOutputScale() * 100));
+  updateInterface(editor.state);
+});
 elements.startCrop.addEventListener('click', () => editor.startCrop());
 elements.confirmCrop.addEventListener('click', () => editor.confirmCrop());
 elements.cancelCrop.addEventListener('click', () => editor.cancelCrop());
@@ -226,8 +256,9 @@ elements.saveImage.addEventListener("click", async () => {
   elements.saveImage.disabled = true;
   elements.saveImage.textContent = "保存中…";
   try {
-    await exportImage(editor.state, currentFile.name || "clipboard-image", currentFile.type);
-    showMessage("元の解像度で画像を保存しました。", true);
+    const scale = currentOutputScale();
+    await exportImage(editor.state, currentFile.name || "clipboard-image", currentFile.type, scale);
+    showMessage(scale < 1 ? `出力サイズ ${Math.round(scale * 100)}% で画像を保存しました。` : "元の解像度で画像を保存しました。", true);
   } catch (error) {
     const likelyMemoryError = error instanceof RangeError || /memory|allocation/i.test(error?.message || "");
     showMessage(likelyMemoryError ? "画像サイズが大きすぎるため保存できませんでした。" : "画像を保存できませんでした。もう一度お試しください。");

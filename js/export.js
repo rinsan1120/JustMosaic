@@ -1,4 +1,4 @@
-import { outputCanvas } from './scene.js?v=9';
+import { outputCanvas } from './scene.js?v=10';
 
 const MIME_EXTENSIONS = {
   "image/jpeg": "jpg",
@@ -12,8 +12,26 @@ export function buildOutputName(originalName, mimeType) {
   return `${base}_mosaic.${extension}`;
 }
 
-export async function exportImage(state, originalName, mimeType) {
-  const canvas = outputCanvas(state, mimeType);
+// Output scale is applied only at export time; editing resolution never changes.
+export function scaledDimensions(width, height, scale = 1) {
+  if (!(scale < 1)) return { width, height };
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+function scaleCanvas(canvas, scale) {
+  if (!(scale < 1)) return canvas;
+  const { width, height } = scaledDimensions(canvas.width, canvas.height, scale);
+  const output = document.createElement("canvas");
+  output.width = width; output.height = height;
+  const ctx = output.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(canvas, 0, 0, width, height);
+  return output;
+}
+
+export async function exportImage(state, originalName, mimeType, scale = 1) {
+  const canvas = scaleCanvas(outputCanvas(state, mimeType), scale);
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob((result) => result ? resolve(result) : reject(new Error("ENCODE_FAILED")), mimeType, mimeType === "image/jpeg" ? 0.98 : undefined);
   });

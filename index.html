@@ -10,7 +10,7 @@
     <meta name="description" content="画像をアップロードせず、ブラウザ内だけでモザイク加工できるツール">
     <meta name="theme-color" content="#f5f7fb">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23192439'/%3E%3Cpath fill='%23fff' d='M7 7h8v8H7zm10 0h8v8h-8zM7 17h8v8H7z'/%3E%3Cpath fill='%234d7cff' d='M17 17h8v8h-8z'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="css/style.css?v=9">
+    <link rel="stylesheet" href="css/style.css?v=10">
     <title>JustMosaic!</title>
   </head>
   <body>
@@ -153,6 +153,18 @@
             <button id="cancelCrop" class="button button-secondary" type="button">キャンセル</button>
           </section>
           <div class="action-row">
+            <div class="output-scale" role="group" aria-labelledby="outputScaleLabel">
+              <label id="outputScaleLabel" for="outputScale">出力サイズ</label>
+              <select id="outputScale" disabled>
+                <option value="1" selected>100%</option>
+                <option value="0.75">75%</option>
+                <option value="0.5">50%</option>
+                <option value="0.25">25%</option>
+                <option value="custom">カスタム</option>
+              </select>
+              <input id="outputScaleCustom" type="number" min="10" max="100" step="1" value="50" aria-label="カスタム出力サイズ（%）" disabled><span class="output-scale-unit" aria-hidden="true">%</span>
+              <output id="outputSize" for="outputScale outputScaleCustom" aria-live="polite"></output>
+            </div>
             <button id="startCrop" class="button button-secondary" type="button" aria-pressed="false" disabled>トリミング</button>
             <div class="history-block" role="group" aria-label="編集履歴">
               <button id="undo" class="icon-button" type="button" disabled><span aria-hidden="true">↶</span>Undo</button>
@@ -172,6 +184,6 @@
     </div>
 
     <input id="fileInput" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp">
-    <script type="module" src="js/app.js?v=9"></script>
+    <script type="module" src="js/app.js?v=10"></script>
   </body>
 </html>

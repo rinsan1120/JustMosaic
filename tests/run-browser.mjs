@@ -28,6 +28,8 @@ try {
     const ui = await page.locator('[data-tool]').evaluateAll(items => items.map(item => item.dataset.tool).sort());
     const registry = await page.evaluate(async () => Object.keys((await import('/js/objects.js')).DRAWING_TOOLS).sort());
     if (JSON.stringify(ui) !== JSON.stringify(registry)) throw new Error('UI must contain only drawing tools with editing adapters');
+    if (!await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled() || (await page.locator('#outputSize').textContent()) !== '')
+      throw new Error('Output size controls must be disabled and empty before an image is loaded');
     const image = await page.evaluate(() => {
       const c = document.createElement('canvas'); c.width = 200; c.height = 100;
       const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 100, 100);
@@ -253,6 +255,52 @@ try {
       await page.locator('#redo').click();
       if (!nested.equals(await save())) throw new Error(`${tool}: nested crop Redo failed`);
       console.log(`PASS: ${tool}/${mobile ? 'native touch' : 'native mouse'}: トリミング指定・移動・サイズ変更・確定・キャンセル・保存全画素一致・Undo/Redo・ズーム後の編集・再トリミング`);
+    }
+    {
+      const pngSize = buffer => `${buffer.readUInt32BE(16)} × ${buffer.readUInt32BE(20)} px`;
+      const sizeText = () => page.locator('#outputSize').textContent();
+      await page.locator('#fileInput').setInputFiles({ name: 'scale.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+      const order = await page.locator('.action-row').evaluate(row => [...row.children].map(child => child.id || child.className));
+      if (order.indexOf('output-scale') !== order.indexOf('startCrop') - 1) throw new Error(`Output size must be directly before the crop button (${order})`);
+      if (!mobile) {
+        const control = await page.locator('.output-scale').boundingBox(), crop = await page.locator('#startCrop').boundingBox();
+        if (!(control.x + control.width <= crop.x && Math.abs((control.y + control.height / 2) - (crop.y + crop.height / 2)) < 4)) throw new Error('Output size must be shown left of the crop button on desktop');
+      }
+      if (await page.locator('#outputScale').inputValue() !== '1' || await sizeText() !== '200 × 100 px') throw new Error('Output size must default to 100%');
+      if (await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Custom output size must be enabled only for custom');
+      const original = await save();
+      if (pngSize(original) !== '200 × 100 px') throw new Error('100% export must keep original size');
+      await page.locator('#outputScale').selectOption('0.5');
+      if (await sizeText() !== '100 × 50 px') throw new Error(`50% output size label failed (${await sizeText()})`);
+      const half = await save();
+      if (pngSize(half) !== '100 × 50 px') throw new Error(`50% export size failed (${pngSize(half)})`);
+      await page.locator('#outputScale').selectOption('custom');
+      if (await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Custom output size input must be enabled');
+      await page.locator('#outputScaleCustom').fill('30');
+      await page.locator('#outputScaleCustom').press('Tab');
+      if (await sizeText() !== '60 × 30 px' || pngSize(await save()) !== '60 × 30 px') throw new Error('Custom output size failed');
+      await page.locator('#outputScaleCustom').fill('5');
+      await page.locator('#outputScaleCustom').press('Tab');
+      if (await page.locator('#outputScaleCustom').inputValue() !== '10' || await sizeText() !== '20 × 10 px') throw new Error('Custom output size must clamp to 10%');
+      await page.locator('#outputScale').selectOption('0.5');
+      await page.locator('#startCrop').click();
+      if (!await page.locator('#outputScale').isDisabled() || !await page.locator('#outputScaleCustom').isDisabled()) throw new Error('Output size must be disabled in crop mode');
+      const canvas = page.locator('#editorCanvas');
+      await canvas.scrollIntoViewIfNeeded();
+      const box = await canvas.boundingBox();
+      const scale = Math.min(box.width / 200, box.height / 100) * .94;
+      const point = (x, y) => ({ x: box.x + (box.width - 200 * scale) / 2 + x * scale, y: box.y + (box.height - 100 * scale) / 2 + y * scale });
+      await drag(point(40, 20), point(161, 91));
+      await page.locator('#confirmCrop').click();
+      if (await page.locator('#outputScale').isDisabled()) throw new Error('Output size must be re-enabled after crop');
+      if (await sizeText() !== '61 × 36 px') throw new Error(`Output size must follow crop (${await sizeText()})`);
+      const croppedHalf = await save();
+      if (pngSize(croppedHalf) !== '61 × 36 px') throw new Error(`Cropped 50% export size failed (${pngSize(croppedHalf)})`);
+      await page.locator('#undo').click();
+      if (await sizeText() !== '100 × 50 px') throw new Error('Output size must follow crop Undo');
+      await page.locator('#outputScale').selectOption('1');
+      if (!original.equals(await save())) throw new Error('Returning to 100% must export the original bytes');
+      console.log(`PASS: output scale/${mobile ? 'native touch' : 'native mouse'}: トリミング左の配置・既定100%・50%/カスタム寸法・保存寸法・トリミング連動・無効化同期`);
     }
     if (process.env.EDITOR_SCREENSHOTS) {
       await page.locator('#editorCanvas').scrollIntoViewIfNeeded();

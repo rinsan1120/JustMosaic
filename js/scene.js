@@ -1,4 +1,4 @@
-import { renderOperations } from './mosaic.js?v=9';
+import { renderOperations } from './mosaic.js?v=10';
 
 // Crop entries change the viewport, never the original image or object coordinates.
 export function imageBounds(state) {
@@ -22,6 +22,12 @@ export function cropCanvas(full, view) {
   output.width = view.width; output.height = view.height;
   output.getContext('2d').drawImage(full, view.x, view.y, view.width, view.height, 0, 0, view.width, view.height);
   return output;
+}
+
+// Dimensions of the canvas returned by outputCanvas (crop rects are integer pixels).
+export function outputDimensions(state) {
+  const { width, height } = imageBounds(state);
+  return { width, height };
 }
 
 export function outputCanvas(state, mimeType = 'image/png') {
